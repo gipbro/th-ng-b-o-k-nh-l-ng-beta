@@ -1,6 +1,6 @@
 /*
  * Smart Island (2026)
- * © Animesh Gupta — github.com/agupta07505
+ * © Animesh Gupta — https://github.com
  * Licensed under the GNU GPL v3 License
  * Do not remove or alter this notice. - Per GPL-3.0 Section 4 & Section 5
  */
@@ -11,7 +11,13 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -20,10 +26,6 @@ import com.agupta07505.smartisland.data.SmartIslandSettings
 import com.agupta07505.smartisland.ui.expanded.IslandPalette
 import com.agupta07505.smartisland.ui.expanded.expandedGradientBrush
 
-/**
- * The visible island shell: animated size, the finger-follow and merge swell transform, shadow, clip, the
- * expanded-surface bounds report (for the touch region), and the background surface. Gestures are added by the caller.
- */
 internal fun Modifier.islandPillSurface(
     settings: SmartIslandSettings,
     layout: IslandLayout,
@@ -34,29 +36,13 @@ internal fun Modifier.islandPillSurface(
     ui: IslandInteractionState,
     squareTop: Boolean,
     pickerSideBySide: Boolean,
-    /**
-     * The expanded content is really drawing the two landscape islands (the overlay's flag AND the content's own
-     * report).
-     */
     twoIslandsDrawn: Boolean = pickerSideBySide,
-    /** The shell's opacity, read while drawing so a fade between the media and the shared value does not recompose. */
     shellOpacity: () -> Float = { settings.opacity },
-    /**
-     * The single island reports its rect (used for the touch region) only while this is true. Landscape's two islands hand over to the
-     * single island with a 160 ms surface fade, so the rect is held back until that fade is done.
-     */
     reportBounds: Boolean = true,
-    /**
-     * Read while drawing: true while the island closes onto the idle circle (landscape, the last card gone). The
-     * shell is not drawn then.
-     */
     shellHidden: () -> Boolean = { false },
-    /** The look of the expanded island (light or dark). */
     palette: IslandPalette = IslandPalette.Dark
 ): Modifier = this
         .islandAnimatedSize({
-            // Landscape split: the shell's width is a direct function of the split progress (model/SplitShell.kt), so
-            // at progress 0 it is the single island and the card island fills it.
             val splitW = ui.stepDrag.splitShellWidthDp(
                 splitNow = pickerSideBySide,
                 expanded = cb.currentExpanded,
@@ -66,14 +52,12 @@ internal fun Modifier.islandPillSurface(
             )
             if (splitW >= 0f) splitW.dp else layout.safeWidth
         }, {
-            // A card step that follows the finger sets the height itself (no spring in between).
             val own = layout.safeHeight
             ui.stepDrag.shellHeightDp = own.value
             val dragged = ui.stepDrag.heightDp
             if (dragged >= 0f) {
                 dragged.dp
             } else {
-                // Landscape split: the height follows the same progress as the width (model/SplitShell.kt), not its own spring.
                 val splitH = ui.stepDrag.splitShellHeightDp(
                     splitNow = pickerSideBySide,
                     expanded = cb.currentExpanded,
@@ -83,9 +67,6 @@ internal fun Modifier.islandPillSurface(
             }
         })
         .graphicsLayer {
-            // While the split override sets the width, the island is centred (the offset of an expanded island at
-            // rest is 0); the animated offset is worked out from the shell's own width, which is not the width drawn
-            // then.
             val splitW = ui.stepDrag.splitShellWidthDp(
                 splitNow = pickerSideBySide,
                 expanded = cb.currentExpanded,
@@ -97,8 +78,6 @@ internal fun Modifier.islandPillSurface(
             translationX = baseX + (if (!cb.currentExpanded) ui.pillDragOffsetX else 0f) +
                 pillExit.slideXDp().dp.toPx()
             translationY = layout.yOffset.toPx() + ui.dragOffset + pillExit.slideYDp().dp.toPx()
-            // The collapsed pill swells as the secondary bubble reaches it: a small even swell for the slide
-            // style; for the bubble style it is pushed taller, then rings out after taking the bubble in.
             val mergeNow = secondary.secondaryMergeAnim.value
             val contactNow = mergeContactFraction(
                 (layout.animatedXOffset - secondary.secondaryOffset).value,
@@ -106,7 +85,6 @@ internal fun Modifier.islandPillSurface(
                 secondary.secondaryBubbleWidth.value
             )
             if (!cb.currentExpanded && settings.mergeStyleKind() == com.agupta07505.smartisland.util.MergeStyle.BUBBLE) {
-                // Landscape: the pill fades while it slides out and in (pillAlpha); the idle circle is the separate dot.
                 scaleX = switchScaleAnim.value * mergePillScaleX(mergeNow, contactNow, layout.safeWidth.value)
                 scaleY = switchScaleAnim.value * mergePillScaleY(mergeNow, contactNow, layout.safeHeight.value)
             } else {
@@ -114,7 +92,6 @@ internal fun Modifier.islandPillSurface(
                 scaleX = switchScaleAnim.value * swell
                 scaleY = switchScaleAnim.value * swell
             }
-            // A swipe that would fire if the finger lifted now: the pill swells a touch (1 -> 1.04).
             val pull = ui.swipeDownPull
             val deadWeight = com.agupta07505.smartisland.util.SwipeDownPull.deadShrinkWeight(pull)
             val pullScaleY: Float
@@ -125,15 +102,12 @@ internal fun Modifier.islandPillSurface(
                 scaleY *= armSwell * pullScaleY
             } else {
                 val deadShrink = 1f - EXPANDED_DEAD_SHRINK * ui.deadZone.value * deadWeight
-                // The floating-window handle: narrower and taller with the pull, squeezing the content (the shell's layer scales it all).
                 val handle = ui.handlePull
                 scaleX *= deadShrink * com.agupta07505.smartisland.util.SwipeDownPull.expandedScaleX(pull) *
                     com.agupta07505.smartisland.util.SwipeDownPull.handleScaleX(handle)
                 pullScaleY = com.agupta07505.smartisland.util.SwipeDownPull.expandedScaleY(pull) *
                     com.agupta07505.smartisland.util.SwipeDownPull.handleScaleY(handle)
                 scaleY *= deadShrink * pullScaleY
-                // A left / right swipe leans the whole island towards the finger and stretches it a little that way;
-                // the lean the finger let go with runs out on the swap's spring.
                 val lean = com.agupta07505.smartisland.util.SwipeSideways.totalLeanPx(ui.cardDragX, ui.cardLeanFromPx, ui.cardPop.value)
                 if (lean != 0f) {
                     val leanProgress = com.agupta07505.smartisland.util.SwipeSideways.progress(lean, ui.cardSlideMaxPx)
@@ -143,9 +117,7 @@ internal fun Modifier.islandPillSurface(
                     translationX += lean + com.agupta07505.smartisland.util.SwipeSideways.edgeAnchorShiftPx(stretchX, size.width, lean)
                 }
             }
-            // Keep the top edge in place: the stretch reaches down only.
             translationY += com.agupta07505.smartisland.util.SwipeDownPull.topAnchorShiftPx(pullScaleY, size.height)
-            // Only the pill exit fades the layer.
             alpha = if (shellHidden()) 0f else (pillExit.shellAlpha() * layout.hidingAlpha)
         }
         .then(
@@ -158,7 +130,6 @@ internal fun Modifier.islandPillSurface(
                 Modifier.islandShellShadow({ layout.safeRadius }, squareTop, activeMainShadow, { layout.singleShadowAlpha })
             } else Modifier
         )
-        // Two separate islands draw (and shadow) themselves; clipping here would cut their shadows.
         .then(if (twoIslandsDrawn) Modifier else Modifier.islandShellClip({ layout.safeRadius }, squareTop))
         .then(
             if (cb.currentExpanded && !pickerSideBySide && reportBounds) {
@@ -175,18 +146,59 @@ internal fun Modifier.islandPillSurface(
         .islandShellSurface(
             radius = { layout.safeRadius },
             squareTop = squareTop,
-            brush = expandedGradientBrush(settings, palette)?.takeIf { cb.currentExpanded },
-            color = layout.pillBackgroundColor,
-            // Light look: the shell eases from the pill colour to the pale surface as the island opens (and back on collapse).
-            expandedColor = if (palette.isLight) palette.surface else null,
+            brush = expandedGradientBrush(settings, palette)?.takeIf { cb.currentExpanded }
+                ?: Brush.linearGradient(
+                    colors = if (palette.isLight) {
+                        listOf(
+                            Color.White.copy(alpha = 0.65f),
+                            Color(0xFFE8F4FF).copy(alpha = 0.45f),
+                            Color.White.copy(alpha = 0.55f)
+                        )
+                    } else {
+                        listOf(
+                            Color(0xFF1E2430).copy(alpha = 0.62f),
+                            Color(0xFF0F131A).copy(alpha = 0.48f),
+                            Color(0xFF252D3D).copy(alpha = 0.58f)
+                        )
+                    },
+                    start = Offset(0f, 0f),
+                    end = Offset(400f, 400f)
+                ),
+            color = if (palette.isLight) Color.White.copy(alpha = 0.55f) else Color(0xFF141820).copy(alpha = 0.55f),
+            expandedColor = if (palette.isLight) Color.White.copy(alpha = 0.65f) else null,
             expandedFraction = { layout.expandProgress },
-            // The cards do not slide under the finger (the island leans with them inside it) and the two cards of a
-            // swap are one card apart, so there is no strip of bare shell to cover: the shell keeps its own opacity.
-            alpha = { shellOpacity() * layout.singleSurfaceAlpha }
+            alpha = { (shellOpacity() * 0.85f).coerceIn(0.35f, 0.88f) * layout.singleSurfaceAlpha }
         )
+        .drawWithContent {
+            val rPx = layout.safeRadius.toPx()
+            val corner = CornerRadius(rPx, rPx)
+            drawRoundRect(
+                brush = Brush.verticalGradient(
+                    colors = listOf(
+                        Color.White.copy(alpha = if (palette.isLight) 0.45f else 0.22f),
+                        Color.Transparent,
+                        Color.White.copy(alpha = if (palette.isLight) 0.15f else 0.08f)
+                    )
+                ),
+                cornerRadius = corner
+            )
+            drawContent()
+            drawRoundRect(
+                brush = Brush.linearGradient(
+                    colors = listOf(
+                        Color.White.copy(alpha = if (palette.isLight) 0.85f else 0.55f),
+                        Color.White.copy(alpha = 0.12f),
+                        Color(0xFF88CCFF).copy(alpha = if (palette.isLight) 0.50f else 0.35f)
+                    ),
+                    start = Offset(0f, 0f),
+                    end = Offset(size.width, size.height)
+                ),
+                cornerRadius = corner,
+                style = Stroke(width = 1.3.dp.toPx())
+            )
+        }
         .lockCueOutline(
             shape = { islandShellShape(layout.safeRadius.toPx(), squareTop) },
             cue = { ui.lockCue.value },
-            // A white outline would vanish on the light island.
-            color = if (palette.isLight) androidx.compose.ui.graphics.Color.Black else androidx.compose.ui.graphics.Color.White
+            color = if (palette.isLight) Color.Black else Color.White
         )
