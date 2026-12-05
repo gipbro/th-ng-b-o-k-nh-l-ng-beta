@@ -72,9 +72,10 @@
     <application
         android:name=".SmartIslandApp"
         android:allowBackup="true"
-        android:icon="@mipmap/ic_launcher"
+                android:icon="@drawable/kit1"
         android:label="@string/app_name"
-        android:roundIcon="@mipmap/ic_launcher_round"
+        android:roundIcon="@drawable/kit1"
+
         android:supportsRtl="true"
         android:enableOnBackInvokedCallback="true"
         android:theme="@style/Theme.SmartIsland">
