@@ -195,3 +195,12 @@ internal fun Modifier.islandPillSurface(
                     start = Offset(0f, 0f),
                     end = Offset(size.width, size.height)
                 ),
+                cornerRadius = corner,
+                style = Stroke(width = 1.4.dp.toPx())
+            )
+        }
+        .lockCueOutline(
+            shape = { islandShellShape(layout.safeRadius.toPx(), squareTop) },
+            cue = { ui.lockCue.value },
+            color = if (palette.isLight) Color.Black else Color.White
+        )
