@@ -187,3 +187,54 @@ internal fun Modifier.islandPillSurface(
             val touchGlow = (ui.pillArm.value * 0.10f + ui.swipeDownPull.coerceIn(0f, 1f) * 0.08f)
 
             drawRoundRect(
+                brush = Brush.verticalGradient(
+                    colors = listOf(
+                        Color.White.copy(alpha = (0.34f + touchGlow).coerceAtMost(0.60f)),
+                        Color.White.copy(alpha = 0.06f),
+                        Color.Transparent,
+                        Color.White.copy(alpha = 0.16f)
+                    )
+                ),
+                cornerRadius = corner
+            )
+
+            val insetPx = 1.6.dp.toPx()
+            val innerCorner = CornerRadius((rPx - insetPx).coerceAtLeast(0f), (rPx - insetPx).coerceAtLeast(0f))
+            drawRoundRect(
+                brush = Brush.verticalGradient(
+                    colors = listOf(
+                        Color.White.copy(alpha = 0.32f),
+                        Color.Transparent,
+                        Color.Transparent,
+                        Color.White.copy(alpha = 0.22f)
+                    )
+                ),
+                topLeft = Offset(insetPx, insetPx),
+                size = androidx.compose.ui.geometry.Size(
+                    (size.width - insetPx * 2f).coerceAtLeast(0f),
+                    (size.height - insetPx * 2f).coerceAtLeast(0f)
+                ),
+                cornerRadius = innerCorner,
+                style = Stroke(width = 1.8.dp.toPx())
+            )
+
+            drawContent()
+
+            drawRoundRect(
+                brush = Brush.verticalGradient(
+                    colors = listOf(
+                        Color.White.copy(alpha = (0.94f + touchGlow).coerceAtMost(1.0f)),
+                        Color.White.copy(alpha = 0.30f),
+                        Color.White.copy(alpha = 0.18f),
+                        Color.White.copy(alpha = 0.80f)
+                    )
+                ),
+                cornerRadius = corner,
+                style = Stroke(width = 1.3.dp.toPx())
+            )
+        }
+        .lockCueOutline(
+            shape = { islandShellShape(layout.safeRadius.toPx(), squareTop) },
+            cue = { ui.lockCue.value },
+            color = if (palette.isLight) Color.Black else Color.White
+        )
