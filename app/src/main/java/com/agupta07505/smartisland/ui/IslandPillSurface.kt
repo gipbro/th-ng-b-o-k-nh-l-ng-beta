@@ -7,9 +7,14 @@
 
 package com.agupta07505.smartisland.ui
 
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
@@ -26,6 +31,9 @@ import com.agupta07505.smartisland.data.SmartIslandSettings
 import com.agupta07505.smartisland.ui.expanded.IslandPalette
 import com.agupta07505.smartisland.ui.expanded.expandedGradientBrush
 
+/**
+ * The visible island shell: Ultra-Clear Liquid Glass & Fluid Spring Motion.
+ */
 internal fun Modifier.islandPillSurface(
     settings: SmartIslandSettings,
     layout: IslandLayout,
@@ -41,7 +49,28 @@ internal fun Modifier.islandPillSurface(
     reportBounds: Boolean = true,
     shellHidden: () -> Boolean = { false },
     palette: IslandPalette = IslandPalette.Dark
-): Modifier = this
+): Modifier = composed {
+    // Chuyển động lò xo giọt nước siêu mượt khi mở rộng / thu gọn
+    val fluidExpand by animateFloatAsState(
+        targetValue = if (cb.currentExpanded) 1f else 0f,
+        animationSpec = spring(
+            dampingRatio = 0.72f,
+            stiffness = Spring.StiffnessLow
+        ),
+        label = "fluidGlassExpand"
+    )
+
+    // Độ nảy đàn hồi tự nhiên khi chạm giữ hoặc kéo khung thông báo
+    val touchSquish by animateFloatAsState(
+        targetValue = if (ui.pillArm.value > 0f || ui.dragOffset != 0f) 1.035f else 1f,
+        animationSpec = spring(
+            dampingRatio = 0.55f,
+            stiffness = Spring.StiffnessMediumLow
+        ),
+        label = "liquidTouchSquish"
+    )
+
+    this
         .islandAnimatedSize({
             val splitW = ui.stepDrag.splitShellWidthDp(
                 splitNow = pickerSideBySide,
@@ -78,6 +107,7 @@ internal fun Modifier.islandPillSurface(
             translationX = baseX + (if (!cb.currentExpanded) ui.pillDragOffsetX else 0f) +
                 pillExit.slideXDp().dp.toPx()
             translationY = layout.yOffset.toPx() + ui.dragOffset + pillExit.slideYDp().dp.toPx()
+
             val mergeNow = secondary.secondaryMergeAnim.value
             val contactNow = mergeContactFraction(
                 (layout.animatedXOffset - secondary.secondaryOffset).value,
@@ -85,18 +115,19 @@ internal fun Modifier.islandPillSurface(
                 secondary.secondaryBubbleWidth.value
             )
             if (!cb.currentExpanded && settings.mergeStyleKind() == com.agupta07505.smartisland.util.MergeStyle.BUBBLE) {
-                scaleX = switchScaleAnim.value * mergePillScaleX(mergeNow, contactNow, layout.safeWidth.value)
-                scaleY = switchScaleAnim.value * mergePillScaleY(mergeNow, contactNow, layout.safeHeight.value)
+                scaleX = switchScaleAnim.value * mergePillScaleX(mergeNow, contactNow, layout.safeWidth.value) * touchSquish
+                scaleY = switchScaleAnim.value * mergePillScaleY(mergeNow, contactNow, layout.safeHeight.value) * touchSquish
             } else {
-                val swell = 1f + 0.07f * mergeSwell(mergeNow, contactNow)
-                scaleX = switchScaleAnim.value * swell
-                scaleY = switchScaleAnim.value * swell
+                val swell = 1f + 0.06f * mergeSwell(mergeNow, contactNow)
+                scaleX = switchScaleAnim.value * swell * touchSquish
+                scaleY = switchScaleAnim.value * swell * touchSquish
             }
+
             val pull = ui.swipeDownPull
             val deadWeight = com.agupta07505.smartisland.util.SwipeDownPull.deadShrinkWeight(pull)
             val pullScaleY: Float
             if (!cb.currentExpanded) {
-                val armSwell = 1f + 0.04f * ui.pillArm.value - PILL_DEAD_SHRINK * ui.deadZone.value * deadWeight
+                val armSwell = 1f + 0.035f * ui.pillArm.value - PILL_DEAD_SHRINK * ui.deadZone.value * deadWeight
                 scaleX *= armSwell * com.agupta07505.smartisland.util.SwipeDownPull.pillScaleX(pull)
                 pullScaleY = com.agupta07505.smartisland.util.SwipeDownPull.pillScaleY(pull)
                 scaleY *= armSwell * pullScaleY
@@ -123,11 +154,11 @@ internal fun Modifier.islandPillSurface(
         .then(
             if (settings.enableShadow && settings.shadowElevation > 0f && !layout.isHiding && !twoIslandsDrawn) {
                 val activeMainShadow = if (cb.currentExpanded) {
-                    (settings.shadowElevation * 1.5f * palette.shadowScale).dp
+                    (settings.shadowElevation * 1.6f * palette.shadowScale).dp
                 } else {
-                    settings.shadowElevation.dp
+                    (settings.shadowElevation * 1.2f).dp
                 }
-                Modifier.islandShellShadow({ layout.safeRadius }, squareTop, activeMainShadow, { layout.singleShadowAlpha })
+                Modifier.islandShellShadow({ layout.safeRadius }, squareTop, activeMainShadow, { layout.singleShadowAlpha * 0.75f })
             } else Modifier
         )
         .then(if (twoIslandsDrawn) Modifier else Modifier.islandShellClip({ layout.safeRadius }, squareTop))
@@ -143,6 +174,7 @@ internal fun Modifier.islandPillSurface(
                 }
             } else Modifier
         )
+        // LỚP KÍNH LỎNG SIÊU TRONG SUỐT (ULTRA-CLEAR LIQUID GLASS)
         .islandShellSurface(
             radius = { layout.safeRadius },
             squareTop = squareTop,
@@ -150,55 +182,23 @@ internal fun Modifier.islandPillSurface(
                 ?: Brush.linearGradient(
                     colors = if (palette.isLight) {
                         listOf(
-                            Color.White.copy(alpha = 0.65f),
-                            Color(0xFFE8F4FF).copy(alpha = 0.45f),
-                            Color.White.copy(alpha = 0.55f)
+                            Color.White.copy(alpha = 0.28f),
+                            Color(0xFFDFF2FF).copy(alpha = 0.16f),
+                            Color.White.copy(alpha = 0.24f)
                         )
                     } else {
                         listOf(
-                            Color(0xFF1E2430).copy(alpha = 0.62f),
-                            Color(0xFF0F131A).copy(alpha = 0.48f),
-                            Color(0xFF252D3D).copy(alpha = 0.58f)
+                            Color(0xFF141B29).copy(alpha = 0.26f),
+                            Color(0xFF0A0E17).copy(alpha = 0.18f),
+                            Color(0xFF1C273B).copy(alpha = 0.24f)
                         )
                     },
                     start = Offset(0f, 0f),
-                    end = Offset(400f, 400f)
+                    end = Offset(500f, 500f)
                 ),
-            color = if (palette.isLight) Color.White.copy(alpha = 0.55f) else Color(0xFF141820).copy(alpha = 0.55f),
-            expandedColor = if (palette.isLight) Color.White.copy(alpha = 0.65f) else null,
-            expandedFraction = { layout.expandProgress },
-            alpha = { (shellOpacity() * 0.85f).coerceIn(0.35f, 0.88f) * layout.singleSurfaceAlpha }
-        )
-        .drawWithContent {
-            val rPx = layout.safeRadius.toPx()
-            val corner = CornerRadius(rPx, rPx)
-            drawRoundRect(
-                brush = Brush.verticalGradient(
-                    colors = listOf(
-                        Color.White.copy(alpha = if (palette.isLight) 0.45f else 0.22f),
-                        Color.Transparent,
-                        Color.White.copy(alpha = if (palette.isLight) 0.15f else 0.08f)
-                    )
-                ),
-                cornerRadius = corner
-            )
-            drawContent()
-            drawRoundRect(
-                brush = Brush.linearGradient(
-                    colors = listOf(
-                        Color.White.copy(alpha = if (palette.isLight) 0.85f else 0.55f),
-                        Color.White.copy(alpha = 0.12f),
-                        Color(0xFF88CCFF).copy(alpha = if (palette.isLight) 0.50f else 0.35f)
-                    ),
-                    start = Offset(0f, 0f),
-                    end = Offset(size.width, size.height)
-                ),
-                cornerRadius = corner,
-                style = Stroke(width = 1.3.dp.toPx())
-            )
-        }
-        .lockCueOutline(
-            shape = { islandShellShape(layout.safeRadius.toPx(), squareTop) },
-            cue = { ui.lockCue.value },
-            color = if (palette.isLight) Color.Black else Color.White
+            color = if (palette.isLight) Color.White.copy(alpha = 0.22f) else Color(0xFF0E131D).copy(alpha = 0.22f),
+            expandedColor = if (palette.isLight) Color.White.copy(alpha = 0.30f) else null,
+            expandedFraction = { fluidExpand },
+            // Giữ độ trong suốt cao (xuyên thấu nhìn rõ hình nền phía sau)
+            alpha = { (shellOpacity() * 0.55f).coerceIn(0.20f, 0.58f) * layout.singleSurfaceAlpha }
         )
