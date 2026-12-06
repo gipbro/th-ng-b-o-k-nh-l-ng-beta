@@ -26,9 +26,6 @@ import com.agupta07505.smartisland.data.SmartIslandSettings
 import com.agupta07505.smartisland.ui.expanded.IslandPalette
 import com.agupta07505.smartisland.ui.expanded.expandedGradientBrush
 
-/**
- * The visible island shell: Crystal Clear Liquid Glass edition.
- */
 internal fun Modifier.islandPillSurface(
     settings: SmartIslandSettings,
     layout: IslandLayout,
@@ -196,3 +193,5 @@ internal fun Modifier.islandPillSurface(
                         Color.White.copy(alpha = if (palette.isLight) 0.88f else 0.65f)
                     ),
                     start = Offset(0f, 0f),
+                    end = Offset(size.width, size.height)
+                ),
