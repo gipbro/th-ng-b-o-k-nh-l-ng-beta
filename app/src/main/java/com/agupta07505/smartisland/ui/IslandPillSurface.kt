@@ -10,14 +10,10 @@ package com.agupta07505.smartisland.ui
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -31,9 +27,6 @@ import com.agupta07505.smartisland.data.SmartIslandSettings
 import com.agupta07505.smartisland.ui.expanded.IslandPalette
 import com.agupta07505.smartisland.ui.expanded.expandedGradientBrush
 
-/**
- * The visible island shell: Ultra-Clear Liquid Glass & Fluid Spring Motion.
- */
 internal fun Modifier.islandPillSurface(
     settings: SmartIslandSettings,
     layout: IslandLayout,
@@ -50,7 +43,6 @@ internal fun Modifier.islandPillSurface(
     shellHidden: () -> Boolean = { false },
     palette: IslandPalette = IslandPalette.Dark
 ): Modifier = composed {
-    // Chuyển động lò xo giọt nước siêu mượt khi mở rộng / thu gọn
     val fluidExpand by animateFloatAsState(
         targetValue = if (cb.currentExpanded) 1f else 0f,
         animationSpec = spring(
@@ -60,7 +52,6 @@ internal fun Modifier.islandPillSurface(
         label = "fluidGlassExpand"
     )
 
-    // Độ nảy đàn hồi tự nhiên khi chạm giữ hoặc kéo khung thông báo
     val touchSquish by animateFloatAsState(
         targetValue = if (ui.pillArm.value > 0f || ui.dragOffset != 0f) 1.035f else 1f,
         animationSpec = spring(
@@ -174,7 +165,6 @@ internal fun Modifier.islandPillSurface(
                 }
             } else Modifier
         )
-        // LỚP KÍNH LỎNG SIÊU TRONG SUỐT (ULTRA-CLEAR LIQUID GLASS)
         .islandShellSurface(
             radius = { layout.safeRadius },
             squareTop = squareTop,
@@ -199,6 +189,16 @@ internal fun Modifier.islandPillSurface(
             color = if (palette.isLight) Color.White.copy(alpha = 0.22f) else Color(0xFF0E131D).copy(alpha = 0.22f),
             expandedColor = if (palette.isLight) Color.White.copy(alpha = 0.30f) else null,
             expandedFraction = { fluidExpand },
-            // Giữ độ trong suốt cao (xuyên thấu nhìn rõ hình nền phía sau)
             alpha = { (shellOpacity() * 0.55f).coerceIn(0.20f, 0.58f) * layout.singleSurfaceAlpha }
         )
+        .drawWithContent {
+            val rPx = layout.safeRadius.toPx()
+            val corner = CornerRadius(rPx, rPx)
+            drawRoundRect(
+                brush = Brush.verticalGradient(
+                    colors = listOf(
+                        Color.White.copy(alpha = if (palette.isLight) 0.55f else 0.32f),
+                        Color.White.copy(alpha = 0.04f),
+                        Color.Transparent,
+                        Color(0xFF99D6FF).copy(alpha = if (palette.isLight) 0.22f else 0.12f)
+                    )
